@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Neutral-Themed Flashcards</title>
+
+<script src="pdf.min.js"></script>
+
+<style>
+/* --------- GLOBAL STYLE (NEUTRAL THEME) --------- */
+body {
+  font-family: "Georgia", serif;
+  padding: 10px;
+  background: #f7f3e9; /* soft beige */
+  color: #4b3f2f;      /* warm brown */
+}
+
+h2 {
+  color: #5a4a3a;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+#flashcards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+/* --------- FLASHCARD STYLE --------- */
+.card {
+  width: 260px;
+  min-height: 180px;
+  border: 1px solid #c9b8a6;      /* tan border */
+  border-radius: 12px;
+  padding: 15px;
+  background: #fffdf8;            /* warm paper white */
+  box-shadow: 0 3px 6px rgba(80,60,40,0.15); /* soft brown shadow */
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.card:hover {
+  transform: scale(1.04);
+  box-shadow: 0 4px 10px rgba(80,60,40,0.25);
+}
+
+.hidden {
+  display: none;
+}
+
+#loading {
+  margin-top: 10px;
+  font-weight: bold;
+  color: #6b5846;
+}
+
+#pdfUpload {
+  padding: 8px;
+  border: 1px solid #c9b8a6;
+  background: #fffdf8;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #4b3f2f;
+}
+</style>
+</head>
+
+<body>
+<h2>PDF → Flashcards (Neutral Theme)</h2>
+<input type="file" id="pdfUpload" accept="application/pdf">
+<div id="loading"></div>
+<div id="flashcards"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
+
+document.getElementById("pdfUpload").addEventListener("change", async function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    document.getElementById("loading").textContent = "Extracting text...";
+
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+    let headings = [];
+    let currentHeading = null;
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+
+        content.items.forEach(item => {
+            const text = item.str.trim();
+            if (!text) return;
+
+            const fontSize = item.transform[0];
+
+            const isLargeText = fontSize > 12;
+            const isAllCaps = text === text.toUpperCase() && text.length > 3;
+
+            if (isLargeText || isAllCaps) {
+                currentHeading = text;
+                headings.push({ title: currentHeading, bullets: [] });
+                return;
+            }
+
+            const isBullet =
+                text.match(/^[-•*]\s+/) ||
+                text.match(/^\d+\.\s+/);
+
+            if (isBullet && currentHeading) {
+                headings[headings.length - 1].bullets.push(text);
+            }
+        });
+    }
+
+    document.getElementById("loading").textContent = "Creating flashcards...";
+
+    const container = document.getElementById("flashcards");
+    container.innerHTML = "";
+
+    headings.forEach(section => {
+        if (section.bullets.length === 0) return;
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const front = document.createElement("div");
+        front.textContent = section.title;
+
+        const back = document.createElement("div");
+        back.className = "hidden";
+        back.innerHTML = section.bullets.join("<br>");
+
+        card.appendChild(front);
+        card.appendChild(back);
+
+        card.addEventListener("click", function() {
+            front.classList.toggle("hidden");
+            back.classList.toggle("hidden");
+        });
+
+        container.appendChild(card);
+    });
+
+    document.getElementById("loading").textContent = "Done!";
+});
+</script>
+
+</body>
+</html>
